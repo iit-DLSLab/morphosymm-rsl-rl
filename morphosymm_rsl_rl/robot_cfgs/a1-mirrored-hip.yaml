@@ -1,0 +1,8 @@
+# A1 topology and joint names, for robots whose hip joint frames are mirrored between left and right legs
+# (e.g. Pegasus, HyQReal): a positive hip angle is an abduction on every leg, so the hip keeps its sign
+# under the sagittal reflection.
+defaults:
+  - a1
+  - _self_
+
+reflection_Q_js: [[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]]

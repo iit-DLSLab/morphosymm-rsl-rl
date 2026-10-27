@@ -2,11 +2,15 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import Sequence
 
 import numpy as np
 from escnn.group import Group, Representation, directsum
 
+
+# Robot configs shipped with this package, looked up before the ones of `morpho_symm/cfg/robot/`.
+_ROBOT_CFGS_DIR = Path(__file__).parent / "robot_cfgs"
 
 _HEIGHTMAP_NAME_RE = re.compile(r"^heightmap:(?P<rows>\d+)x(?P<cols>\d+)$")
 
@@ -153,6 +157,28 @@ def _heightmap_representation(
     )
 
 
+def _load_robot_cfg(robot_name: str):
+    """Load `robot_cfgs/<robot_name>.yaml` of this package if present, else `morpho_symm/cfg/robot/<robot_name>.yaml`.
+
+    The `defaults` of a config of this package (e.g. `a1`) are resolved the same way, so it can extend morpho_symm
+    robots.
+    """
+    import morpho_symm
+    from morpho_symm.utils.mysc import load_config_hierarchy
+    from omegaconf import OmegaConf
+
+    path = _ROBOT_CFGS_DIR / f"{robot_name}.yaml"
+    if not path.exists():
+        morpho_symm_cfgs_dir = Path(morpho_symm.__file__).parent / "cfg" / "robot"
+        return load_config_hierarchy(cfg_path=morpho_symm_cfgs_dir / f"{robot_name}.yaml")
+
+    cfg = OmegaConf.load(path)
+    parents = [parent for parent in cfg.pop("defaults", []) if parent != "_self_"]
+    for parent in parents:
+        cfg = OmegaConf.merge(_load_robot_cfg(parent), cfg)
+    return cfg
+
+
 def configure_observation_space_representations(
     robot_name: str,
     obs_names: Sequence[str],
@@ -161,7 +187,7 @@ def configure_observation_space_representations(
     """Utility function to configure the morphological symmetries of a robot's observation space.
 
     Args:
-        robot_name (str): Name of the robot listed in the morpho_symm package.
+        robot_name (str): Name of the robot listed in `robot_cfgs/` of this package or in the morpho_symm package.
         obs_names (Sequence[str]): List of observation names to configure representations for.
             Each observation name will be matched with its corresponding (left) group representation.
         joints_order (list): Custom joint-space order if different from the one used by the package
@@ -179,7 +205,8 @@ def configure_observation_space_representations(
     except ImportError as e:
         raise ImportError("morpho_symm package is required to configure observation group representations") from e
 
-    G = load_symmetric_system(robot_name=robot_name, return_robot=False, joint_space_order=joints_order)
+    robot_cfg = _load_robot_cfg(robot_name)
+    G = load_symmetric_system(robot_cfg=robot_cfg, return_robot=False, joint_space_order=joints_order)
     rep_Q_js = G.representations["Q_js"]  # Representation on joint space position coordinates
     rep_TqQ_js = G.representations["TqQ_js"]  # Representation on joint space velocity coordinates
     rep_Rd = G.representations["R3"]  # Representation on vectors in R^d
