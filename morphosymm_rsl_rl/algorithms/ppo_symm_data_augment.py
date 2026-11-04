@@ -172,13 +172,11 @@ class PPOSymmDataAugmented(PPO):
     def process_env_step(
         self, obs: TensorDict, rewards: torch.Tensor, dones: torch.Tensor, extras: dict[str, torch.Tensor]
     ) -> None:
-        """Record one environment step, replicated across the symmetry group, and update the normalizers."""
-        # Update the normalizers
-        self.actor.update_normalization(obs)
-        self.critic.update_normalization(obs)
-        if self.rnd:
-            self.rnd.update_normalization(obs)
+        """Record one environment step, replicated across the symmetry group.
 
+        As in RSL-RL v5.5.1, the observation normalizers are not updated here but at the end of ``update()``, from
+        the whole stored rollout, which here also holds the symmetry replicas of every observation.
+        """
         # Record the rewards and dones
         # Note: We clone here because later on we bootstrap the rewards based on timeouts
         self.transition.rewards = rewards.clone()

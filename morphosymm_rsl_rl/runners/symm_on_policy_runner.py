@@ -24,7 +24,10 @@ class SymmOnPolicyRunner(OnPolicyRunner):
         """Select the symmetry-aware PPO variant, then delegate all runner behavior to RSL-RL."""
         symm_cfg = train_cfg.get("morphologycal_symmetries_cfg") or {}
         use_data_augmentation = symm_cfg.get("use_data_augmentation", False)
-        train_cfg["algorithm"]["class_name"] = PPOSymmDataAugmented if use_data_augmentation else SymmPPO
+        # RSL-RL v5.5.1 keeps class_name in the train cfg, which the logger stores (e.g. in the W&B config), so set it
+        # as an importable path rather than as a class object
+        alg_class = PPOSymmDataAugmented if use_data_augmentation else SymmPPO
+        train_cfg["algorithm"]["class_name"] = f"{alg_class.__module__}:{alg_class.__qualname__}"
 
         # Delegate construction, learning, logging, checkpoints, and exports to the upstream runner
         super().__init__(env, train_cfg, log_dir, device)
